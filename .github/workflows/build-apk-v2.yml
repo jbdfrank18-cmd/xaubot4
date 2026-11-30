@@ -30,16 +30,23 @@ jobs:
           elif [ -f "cover_bot.png" ]; then
             cp "cover_bot.png" assets/images/cover_bot.png
           fi
-          python3 -c '
-          p = "pubspec.yaml"
-          txt = open(p).read()
-          if "assets/images/cover_bot.png" not in txt:
-              if "  assets:" in txt:
-                  txt = txt.replace("  assets:", "  assets:\n    - assets/images/cover_bot.png", 1)
-              elif "flutter:" in txt:
-                  txt = txt.replace("flutter:", "flutter:\n  assets:\n    - assets/images/cover_bot.png", 1)
-              open(p, "w").write(txt)
-          '
+          python3 - <<'PYASSET'
+          from pathlib import Path
+          p = Path("pubspec.yaml")
+          txt = p.read_text()
+          asset = "assets/images/cover_bot.png"
+          if asset not in txt:
+              marker = "\nflutter:\n"
+              if marker not in txt:
+                  raise SystemExit("No se encontró la sección raíz flutter: en pubspec.yaml")
+              before, after = txt.split(marker, 1)
+              if "  assets:\n" in after:
+                  after = after.replace("  assets:\n", "  assets:\n    - " + asset + "\n", 1)
+              else:
+                  after = "  assets:\n    - " + asset + "\n" + after
+              txt = before + marker + after
+              p.write_text(txt)
+          PYASSET
 
       - name: Write lib/main.dart
         run: |
