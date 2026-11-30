@@ -30,6 +30,44 @@ jobs:
           elif [ -f "cover_bot.png" ]; then
             cp "cover_bot.png" assets/images/cover_bot.png
           fi
+
+          # Si el repositorio no contiene una portada, crear un PNG válido
+          # para que Flutter no falle al empaquetar el asset declarado.
+          if [ ! -f "assets/images/cover_bot.png" ]; then
+            python3 - <<'PYFALLBACK'
+          import struct
+          import zlib
+          from pathlib import Path
+
+          width = height = 128
+          rows = []
+          for y in range(height):
+              row = bytearray([0])
+              for x in range(width):
+                  # Fondo oscuro y un emblema dorado sencillo.
+                  dx, dy = x - 64, y - 64
+                  r2 = dx * dx + dy * dy
+                  gold = (r2 <= 43 * 43 and r2 >= 35 * 35)
+                  candle = (48 <= x <= 55 and 42 <= y <= 86) or (72 <= x <= 79 and 30 <= y <= 76)
+                  if gold or candle:
+                      row.extend((212, 175, 55, 255))
+                  else:
+                      row.extend((15, 17, 21, 255))
+              rows.append(bytes(row))
+
+          def chunk(kind, data):
+              body = kind + data
+              return struct.pack('>I', len(data)) + body + struct.pack('>I', zlib.crc32(body) & 0xffffffff)
+
+          png = (b'\x89PNG\r\n\x1a\n'
+                 + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
+                 + chunk(b'IDAT', zlib.compress(b''.join(rows)))
+                 + chunk(b'IEND', b''))
+          Path('assets/images/cover_bot.png').write_bytes(png)
+          print('Portada de respaldo creada.')
+          PYFALLBACK
+          fi
+
           python3 - <<'PYASSET'
           from pathlib import Path
           p = Path("pubspec.yaml")
